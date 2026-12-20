@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
 import {generate} from '../web/maze.mjs'
 import {solve} from './rules.mjs'
+import {route} from './tiles.mjs'
 assert.ok(existsSync('result/index.html'), 'built site opens directly on a maze')
 const {chromium}=createRequire(import.meta.url)(process.env.DRIVER)
 const {serve}=await import('../server.mjs')
@@ -11,6 +12,20 @@ const url='http://127.0.0.1:'+server.address().port+'/hard_maze/'
 let ctx
 let replay
 try {
+  for(const asset of [null,'elm.js','tiles.mjs']) {
+    ctx=await chromium.launchPersistentContext('',{executablePath:process.env.CHROMIUM,
+      javaScriptEnabled:!!asset,serviceWorkers:'block'})
+    const fallback=await ctx.newPage()
+    if(asset) await fallback.route(url+asset,r=>r.abort())
+    await fallback.goto(url)
+    if(asset) await fallback.getByRole('alert').getByText(/could not load/).waitFor()
+    else {
+      assert.ok(await fallback.locator('noscript p').isVisible())
+      assert.match(await fallback.locator('body').innerText(),/Turn on JavaScript/)
+    }
+    assert.equal(await fallback.getByRole('link',{name:'Reload HardMaze'}).count(),1)
+    await ctx.close()
+  }
   for (const mobile of [true,false]) {
     const errors=[]
     ctx=await chromium.launchPersistentContext('',{executablePath:process.env.CHROMIUM,
@@ -33,9 +48,22 @@ try {
     })
     assert.equal((await page.goto(url)).status(),200,'GitHub Pages project path')
     const $=s=>page.locator('#'+s)
-    await page.waitForFunction(()=>document.querySelector('#board')?.dataset.head==='0')
+    // The HTML load event may precede the game module and Elm mount.
+    const head=i=>page.locator('#board[data-head="'+i+'"]').waitFor({state:'attached'})
+    await head(0)
     await page.evaluate(()=>navigator.serviceWorker.ready)
-    const settle=()=>page.waitForFunction(()=>!document.getAnimations().some(a=>a.playState==='running'))
+    const settle=async()=>{
+      // Elm commits the next view on an animation frame. Wait for the
+      // destination first, then for the flip itself when motion is enabled.
+      await page.locator('#settings[inert]').waitFor({state:'attached'})
+      await page.waitForFunction(()=>!document.getAnimations().some(a=>a.playState==='running'))
+    }
+    const openSettings=async()=>{
+      await settle()
+      await $('flip').click()
+      await page.locator('.flipped #settings:not([inert])').waitFor()
+      await page.waitForFunction(()=>!document.getAnimations().some(a=>a.playState==='running'))
+    }
     const pixels=()=>$('map').evaluate(c=>c.toDataURL())
     const tones=()=>page.evaluate(()=>window.tones)
     assert.deepEqual(await tones(),[])
@@ -43,8 +71,14 @@ try {
     const install=await cd.send('Page.getInstallabilityErrors')
     assert.deepEqual(install.installabilityErrors,[])
     assert.equal(await $('install').count(),1,'install help on play screen')
-    await $('install').click()
+    for(const control of await page.locator('#actions button').all()) {
+      await control.hover()
+      assert.equal(await control.evaluate(el=>getComputedStyle(el).cursor),'pointer')
+    }
+    await $('install').focus()
+    await page.keyboard.press('Enter')
     const help=$('install-help')
+    await help.waitFor()
     assert.ok(await help.isVisible())
     assert.match(await help.innerText(),/Add to Home Screen/)
     assert.match(await help.innerText(),/Chrome/)
@@ -63,25 +97,31 @@ try {
     })
     await $('install').click()
     await $('install-now').click()
+    await $('install-now').waitFor({state:'hidden'})
     assert.equal(await page.evaluate(()=>window.offers),1)
     assert.ok(await $('install-now').isHidden())
     await $('close-help').click()
     await $('sound').click()
+    await page.locator('#sound[aria-pressed=false]').waitFor()
     assert.equal(await $('sound').getAttribute('aria-pressed'),'false')
     if(!mobile) await $('sound').click()
-    await $('flip').click()
+    await openSettings()
     const initial=await $('seed').inputValue()
     assert.equal(await $('type').count(),1,'maze chooser in settings')
-    assert.match(initial,/^HM2-1X-/)
+    assert.match(initial,/^HM3-1X-/)
     await $('copy').click()
+    await page.getByText('Copied!',{exact:true}).waitFor()
     assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),initial)
     await $('seed').fill('HM1-4-DEADBEAF!')
     await $('apply').click()
+    await page.locator('#error:not(:empty)').waitFor()
     assert.ok(await $('error').innerText())
     await $('back').click()
-    await $('flip').click()
+    await openSettings()
     assert.equal(await $('seed').inputValue(),initial)
     await page.getByText('Expert',{exact:true}).first().click()
+    await $('type').click()
+    await page.getByRole('button',{name:'Backtracker',exact:true}).click()
     await $('fresh').click()
     await settle()
     if(mobile) {
@@ -101,29 +141,29 @@ try {
       await page.setViewportSize({width:390,height:844})
       assert.equal(await pixels(),expert)
     }
-    await $('flip').click()
-    assert.match(await $('seed').inputValue(),/^HM2-4X-/)
+    await openSettings()
+    assert.match(await $('seed').inputValue(),/^HM3-4B-/)
     if(process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+(mobile?'settings':'settings-wide')+'.png'})
     await $('type').click()
-    assert.equal(await page.locator('#gallery button').count(),8)
+    assert.equal(await page.locator('#gallery button').count(),10)
     if(process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+(mobile?'gallery':'gallery-wide')+'.png'})
     await page.getByRole('button',{name:'Rings',exact:true}).click()
     await $('fresh').click()
     await settle()
     const ringPixels=await pixels()
     if(process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+(mobile?'rings':'rings-wide')+'.png'})
-    await $('flip').click()
+    await openSettings()
     const ringCode=await $('seed').inputValue()
-    assert.match(ringCode,/^HM2-4R-/)
+    assert.match(ringCode,/^HM3-4R-/)
     await $('back').click()
     await $('new').click()
-    await $('flip').click()
-    assert.match(await $('seed').inputValue(),/^HM2-4R-/)
+    await openSettings()
+    assert.match(await $('seed').inputValue(),/^HM3-4R-/)
     assert.notEqual(await $('seed').inputValue(),ringCode)
     const code='HM1-1-00000000', b=generate(code), solution=solve(b)
     await $('seed').fill(code)
     await $('apply').click()
-    await $('flip').click()
+    await openSettings()
     assert.equal(await $('seed').inputValue(),code)
     await $('back').click()
     await $('board').waitFor({state:'visible'})
@@ -141,7 +181,6 @@ try {
         if(kind==='Start') await page.mouse.down()
       }
     }
-    const head=i=>page.waitForFunction(i=>document.querySelector('#board').dataset.head===String(i),i)
     await input('Start',0)
     await input('Move',5)
     await input('Move',11)
@@ -181,8 +220,37 @@ try {
     if(process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+(mobile?'win':'win-wide')+'.png'})
     await $('next').click()
     await head(0)
+    for(const [key,title] of [['H','Honeycomb'],['A','Aperiodic Hat']]) {
+      await openSettings()
+      await $('type').click()
+      await page.getByRole('button',{name:title,exact:true}).click()
+      await $('fresh').click()
+      await settle()
+      await openSettings()
+      assert.ok((await $('seed').inputValue()).startsWith('HM3-1'+key+'-'))
+      const seed='HM3-1'+key+'-00000042'
+      await $('seed').fill(seed)
+      await $('apply').click()
+      await settle()
+      if(process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+key+(mobile?'phone':'desktop')+'.png'})
+      const maze=generate(seed), path=route(maze)
+      const box=await $('board').boundingBox()
+      for(const [step,i] of [0,path[1],0,...path.slice(1)].entries()) {
+        const [x,y]=maze.tiles[i].center
+        const px=box.x+x*box.width/maze.n, py=box.y+y*box.height/maze.n
+        if(mobile) await cd.send('Input.dispatchTouchEvent',{type:step===0?'touchStart':'touchMove',touchPoints:[{x:px,y:py}]})
+        else {
+          await page.mouse.move(px,py)
+          if(step===0) await page.mouse.down()
+        }
+        await head(i)
+      }
+      await input('End')
+      await $('next').click()
+      await head(0)
+    }
     await page.setViewportSize({width:740,height:360})
-    await $('flip').click()
+    await openSettings()
     const next=await $('seed').inputValue()
     assert.notEqual(next,code)
     await $('back').click()
@@ -192,18 +260,67 @@ try {
     await ctx.setOffline(true)
     await page.reload()
     await head(0)
-    await $('flip').click()
+    await openSettings()
     await $('seed').fill(code)
     await $('apply').click()
     await settle()
     assert.equal(await pixels(),replay)
     await page.keyboard.press('ArrowRight')
     await head(1)
-    await $('flip').click()
+    await openSettings()
     await $('seed').fill(ringCode)
     await $('apply').click()
     await settle()
     assert.equal(await pixels(),ringPixels)
+    for(const key of ['A','H']) {
+      const seed='HM3-2'+key+'-00000042'
+      await page.goto(url+'?seed='+seed)
+      await head(0)
+      await openSettings()
+      assert.equal(await $('seed').inputValue(),seed,'offline link loads the exact tessellation')
+      await $('back').click()
+      await settle()
+      const m=generate(seed)
+      const first=m.tiles[0].near.find((_,s)=>m.cells[0] & (1<<s))
+      await page.keyboard.press('1')
+      await head(first)
+      await page.locator('#pad button').first().waitFor()
+    }
+    await page.setViewportSize({width:3440,height:1440})
+    await page.goto(url+'?seed=invalid')
+    await head(0)
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    if(process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'wide.png'})
+    await cd.send('Emulation.setPageScaleFactor',{pageScaleFactor:2})
+    assert.equal(await page.evaluate(()=>visualViewport.scale),2)
+    // Pinch zoom moves the visual viewport independently of layout.
+    // Chromium touch points use CSS pixels relative to that viewport.
+    if(mobile) {
+      const tapZoomed=async id=>{
+        const point=await $(id).evaluate(el=>{
+          el.scrollIntoView({block:'center',inline:'center'})
+          const {x,y,width,height}=el.getBoundingClientRect()
+          return {x:x+width/2-visualViewport.offsetLeft,y:y+height/2-visualViewport.offsetTop}
+        })
+        await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]})
+        await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+      }
+      await tapZoomed('flip')
+      await page.locator('.flipped #settings:not([inert])').waitFor()
+      await $('seed').fill(ringCode)
+      await tapZoomed('apply')
+      await settle()
+      assert.equal(await pixels(),ringPixels)
+    }
+    await $('flip').focus()
+    await page.keyboard.press('Enter')
+    await page.locator('.flipped #settings:not([inert])').waitFor()
+    await page.waitForFunction(()=>!document.getAnimations().some(a=>a.playState==='running'))
+    await $('seed').fill(code)
+    await $('seed').press('Enter')
+    await settle()
+    assert.equal(await pixels(),replay)
+    assert.equal(await page.evaluate(()=>visualViewport.scale),2)
     assert.deepEqual(errors,[])
     await ctx.close()
     console.log(mobile?'Mobile touch':'Desktop mouse','passed, including offline reload')

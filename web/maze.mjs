@@ -1,3 +1,4 @@
+import {tessellate,travel} from './tiles.mjs'
 // Each replay version fixes the stream, dimensions, style order and scoring.
 // Openings are N=1, E=2, S=4, W=8. Cosmetics never draw from this stream.
 export const levels = ['Easy','Medium','Hard','Expert']
@@ -158,7 +159,9 @@ export const styles=[
   {key:'G',name:'Growing Tree',carve:(c,n,pick)=>grow(c,n,pick,true)},
   {key:'S',name:'Sidewinder',carve:sidewinder},
   {key:'T',name:'Binary Tree',carve:binary},
-  {key:'R',name:'Rings',carve:rings}
+  {key:'R',name:'Rings',carve:rings},
+  {key:'H',name:'Honeycomb'},
+  {key:'A',name:'Aperiodic Hat'}
 ]
 
 // @big_o {"function":"maze.score","id":"difficulty","n":"cells","work":"neighbors","model":"O(n)"}
@@ -182,15 +185,17 @@ export function score(c,n) {
   return cost
 }
 
-// @big_o {"function":"maze.generate","id":"puzzle","n":"cells","work":"candidate work","model":"O(n log n)"}
+// @big_o {"function":"maze.generate","id":"puzzle","n":"cells","work":"candidate work","model":"O(n^2)"}
 export function generate(code) {
   if(typeof code!=='string' || code.length>15) return null
   const legacy=/^HM1-[1-4]-[A-F0-9]{8}$/.test(code)
-  if(!legacy && !/^HM2-[1-4][A-Z]-[A-F0-9]{8}$/.test(code)) return null
+  if(!legacy && !/^HM[23]-[1-4][A-Z]-[A-F0-9]{8}$/.test(code)) return null
   const level = Number(code[4]), n = sizes[level-1], pick = stream(parseInt(code.slice(-8),16))
   const choice=legacy ? 'X' : code[5]
-  const style=choice==='X' ? pick(legacy?4:7) : styles.findIndex(s=>s.key===choice)
-  if(style<0) return null
+  const count=legacy?4:code[2]==='2'?7:9
+  const style=choice==='X' ? pick(count) : styles.findIndex(s=>s.key===choice)
+  if(style<0 || style>=count) return null
+  if(!styles[style].carve) return {code,level,style,choice,...tessellate(styles[style].key,level,pick)}
   const target = [17,35,60,Infinity][level-1]
   let best, rank = -Infinity
   for(let attempt=0;attempt<12;attempt++) {
@@ -237,6 +242,7 @@ function visit(trail,i) {
 // No searching around obstacles. At most two board widths of catch-up.
 // @big_o {"function":"maze.drag","id":"follow","n":"board width","work":"wall checks","model":"O(n)"}
 export function drag(board,trail,from,to) {
+  if(board.tiles) return travel(board,trail,from,to,visit)
   trace(board,trail,from,to)
   const {n,cells}=board
   const [x,y]=to.map(a=>Math.max(0,Math.min(n-1,Math.floor(a))))

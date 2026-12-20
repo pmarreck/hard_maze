@@ -2,7 +2,7 @@ import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {pathToFileURL} from 'node:url'
 const types = {mjs:'text/javascript',js:'text/javascript',html:'text/html',css:'text/css',
-  png:'image/png',webmanifest:'application/manifest+json',json:'application/json',txt:'text/plain'}
+  svg:'image/svg+xml',png:'image/png',webmanifest:'application/manifest+json',json:'application/json',txt:'text/plain'}
 
 // @big_o {"function":"server.serve","id":"local","n":"asset bytes","work":"bytes served","model":"O(n)"}
 export function serve(root,port,base='/') {
@@ -23,7 +23,7 @@ export function serve(root,port,base='/') {
   return new Promise((resolve,reject)=>server.on('error',reject)
     .listen(port,'127.0.0.1',()=>resolve(server)))
 }
-if(import.meta.url===pathToFileURL(process.argv[1]).href) {
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const server=await serve('result',Number(process.argv[2]||4173))
   console.log('Play HardMaze at http://127.0.0.1:'+server.address().port+'/')
 }

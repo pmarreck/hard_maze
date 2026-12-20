@@ -10,83 +10,24 @@
   <link rel="apple-touch-icon" href="./fox-180.png">
   <link rel="manifest" href="./game.webmanifest">
   <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./game.mjs"></script>
+  <script src="./elm.js" defer></script>
+  <script type="module">
+    import('./game.mjs').catch(() => {
+      const app = document.getElementById('app')
+      if (app) {
+        app.setAttribute('role', 'alert')
+        document.getElementById('loading').textContent = 'HardMaze could not load. Check your connection and reload.'
+      }
+    })
+  </script>
 </head>
 <body>
-  <canvas id="valley" aria-hidden="true"></canvas>
-  <main>
-    <h1><canvas id="logo" width="238" height="43" aria-label="HardMaze">HardMaze</canvas></h1>
-    <div id="card">
-      <section id="play" aria-label="Play">
-        <canvas id="map" width="640" height="640" aria-hidden="true"></canvas>
-        <div id="board" role="application" aria-label="Maze. Guide the fox to the bottom right with arrow keys or drag." tabindex="0"></div>
-        <div id="win" hidden>
-          <div id="sparks"></div>
-          <strong role="status">You did it!</strong>
-          <button id="next">Next maze <span aria-hidden="true">➜</span></button>
-        </div>
-      </section>
-      <section id="settings" aria-label="Maze settings" inert>
-        <header><h2>Maze settings</h2><button id="back" aria-label="Back to maze">✕</button></header>
-        <fieldset><legend>Difficulty</legend><div id="levels"></div></fieldset>
-        <button id="type" aria-haspopup="dialog">Maze type <span id="chosen"></span><span aria-hidden="true">▾</span></button>
-        <button id="fresh" class="primary">New maze</button>
-        <form id="share">
-          <label for="seed">Maze seed · <span id="current-type"></span></label>
-          <div class="row">
-            <input id="seed" autocomplete="off" autocapitalize="characters" spellcheck="false">
-            <button type="button" id="copy">Copy</button>
-          </div>
-          <p id="error" role="status"></p>
-          <button id="apply" class="primary">Apply seed</button>
-        </form>
-      </section>
-    </div>
-    <div id="tools">
-      <div id="actions">
-        <button id="sound" aria-label="Sound" aria-pressed="true" title="Sound">
-          <svg viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2z" fill="currentColor"/>
-            <path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path id="silent" d="m16 9 6 6m0-6-6 6"/></svg>
-        </button>
-        <button id="flip" aria-label="Flip for maze settings">
-          <svg viewBox="0 0 24 24"><path d="M10 2h4l.7 3 2 1 3-1 2 3-2 3v2l2 3-2 3-3-1-2 1-.7 3h-4l-.7-3-2-1-3 1-2-3 2-3v-2l-2-3 2-3 3 1 2-1z" fill="#85bed3"/><circle cx="12" cy="12" r="3.5" fill="#fffae4"/></svg>
-          <span id="level"></span>
-        </button>
-        <button id="new" aria-label="New maze" title="New maze">
-          <svg viewBox="0 0 24 24"><g transform="rotate(13 12 12)">
-            <rect x="3" y="3" width="18" height="18" rx="3" fill="#ffad36"/>
-            <path stroke-width="3" d="M8 8h0m8 0h0m-4 4h0m-4 4h0m8 0h0"/></g></svg>
-        </button>
-        <button id="install" aria-label="How to install HardMaze" title="Install HardMaze" aria-haspopup="dialog">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path fill="#88cbdf" d="M2 16v3c0 4 20 4 20 0v-3"/>
-            <ellipse cx="12" cy="16" rx="10" ry="3" fill="#daf8ff"/>
-            <path fill="#9cde55" d="M10 2h4v6h4l-6 7-6-7h4z"/>
-          </svg>
-        </button>
-      </div>
-      <p id="hint" aria-live="polite">Drag the fox to the star!</p>
-      <div id="pad" aria-label="Step controls" hidden></div>
-    </div>
-    <canvas id="zoom" width="220" height="220" hidden aria-hidden="true"></canvas>
-  </main>
-  <dialog id="types" aria-labelledby="type-title">
-    <header><h2 id="type-title">Maze type</h2><button id="close-types" aria-label="Close maze types">✕</button></header>
-    <div id="gallery"></div>
-  </dialog>
-  <dialog id="install-help" aria-labelledby="install-title">
-    <header>
-      <h2 id="install-title">Install HardMaze</h2>
-      <button id="close-help" aria-label="Close installation help" autofocus>✕</button>
-    </header>
-    <p id="install-info">Keep the fox on your home screen and play offline.</p>
-    <button id="install-now" class="primary" hidden>Install now</button>
-    <h3>iPhone or iPad</h3>
-    <p>In Safari, tap <b>Share</b> and choose <b>Add to Home Screen</b>. Turn on <b>Open as Web App</b> if shown, then tap <b>Add</b>.</p>
-    <h3>Android</h3>
-    <p>Open the Chrome menu <b>⋮</b>. Choose <b>Install</b> or <b>Add to Home screen</b> and follow the prompts.</p>
-    <h3>Computer</h3>
-    <p>In Chrome or Edge, click the install icon in the address bar or find <b>Install HardMaze</b> in the browser menu.</p>
-  </dialog>
+  <div id="app">
+    <h1>HardMaze</h1>
+    <p>Guide the fox through the maze to the star.</p>
+    <noscript><p>Turn on JavaScript to play HardMaze.</p></noscript>
+    <p id="loading"></p>
+    <a href="">Reload HardMaze</a>
+  </div>
 </body>
 </html>
