@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+cd "$(dirname "$0")" || exit 1
+echo 'Building site and browser tools' >&2
+time (./build && nix build .#browser-tests -o .nix-out/browser) || exit 1
+echo 'Checking work counts, replay, graph invariants and browser play' >&2
+time (./big_o && SITE=result .nix-out/browser/bin/check-browser)

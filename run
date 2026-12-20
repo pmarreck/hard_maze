@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+cd "$(dirname "$0")" || exit 1
+./build && nix build .#runtime -o .nix-out/node || exit 1
+exec .nix-out/node/bin/node server.mjs "$@"

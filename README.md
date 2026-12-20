@@ -1,0 +1,25 @@
+# HardMaze
+
+Drag the fox to the star in a pixel-art hedge maze. Lift and resume at the fox, backtrack to erase your trail, or use the arrow keys. A magnifier shows the next turn while you draw. Hard and Expert also have step buttons.
+
+## Play and install
+
+With Nix and flakes enabled, run `./run` and open [HardMaze](http://127.0.0.1:4173/) on the same device. Pass a port to `./run` to change it. The server listens only on loopback. Choose Install in a supporting browser. After the first complete online load, the game works offline.
+
+For a phone, serve the contents of `result/` from `./build` on an approved HTTPS origin. Open that URL in the phone browser and use Install or Add to Home Screen. On iPhone, use Safari's Share menu. For the [PWA installation requirements](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable), a phone's localhost refers to the phone itself.
+
+## Share a puzzle
+
+Tap the gear, choose a difficulty and press **New maze**. The die makes a new puzzle at the current difficulty. **Copy** copies the current maze code. To play a friend's maze, paste their code and press **Apply seed**. Try `HM1-1-00000000`. The seed sets its own difficulty. The close button returns to your current trail.
+
+The game keeps no account, saved progress, preferences or analytics. The service worker caches the local game files. Copy a seed before leaving if you want to play it again.
+
+## Reproducibility
+
+The [brief and algorithm references](INTENT.md) describe the four maze families. Each HM1 code fixes a difficulty from 1 to 4 and an eight-digit hexadecimal seed. The first Mulberry32 draw selects backtracking, Kruskal, recursive division or Growing Tree. The game scores 12 candidates of that style by counting solution cells and adding two per extra path at a junction. It chooses the closest score to 17, 35 or 60 for the first three levels and the highest score for Expert. Board widths are 6, 9, 12 and 16 cells. Ties keep the first candidate.
+
+The seeded randomz Wasm reactor produced repeatable output in a local trial. HM1 uses a small integer stream in JavaScript to avoid the 118,039-byte reactor and its 27 WASI imports. Random artwork and sparkles draw separately. Preserve the HM1 vectors when adding generator versions.
+
+## Verify
+
+Run `./test` on Linux. Nix supplies Node for packaging and checks, plus Playwright and Chromium for browser automation. Tests cover operation counts, maze invariants, frozen layouts, drag boundaries, replay, sound, reduced motion, installability and offline play. Mobile tests emulate a touch viewport in Chromium. A physical phone remains a separate check.
