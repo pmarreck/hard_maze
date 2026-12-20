@@ -56,11 +56,32 @@
             <rect x="3" y="3" width="18" height="18" rx="3" fill="#ffad36"/>
             <path stroke-width="3" d="M8 8h0m8 0h0m-4 4h0m-4 4h0m8 0h0"/></g></svg>
         </button>
+        <button id="install" aria-label="How to install HardMaze" title="Install HardMaze" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#88cbdf" d="M2 16v3c0 4 20 4 20 0v-3"/>
+            <ellipse cx="12" cy="16" rx="10" ry="3" fill="#daf8ff"/>
+            <path fill="#9cde55" d="M10 2h4v6h4l-6 7-6-7h4z"/>
+          </svg>
+        </button>
       </div>
       <p id="hint" aria-live="polite">Drag the fox to the star!</p>
       <div id="pad" aria-label="Step controls" hidden></div>
     </div>
     <canvas id="zoom" width="220" height="220" hidden aria-hidden="true"></canvas>
   </main>
+  <dialog id="install-help" aria-labelledby="install-title">
+    <header>
+      <h2 id="install-title">Install HardMaze</h2>
+      <button id="close-help" aria-label="Close installation help" autofocus>✕</button>
+    </header>
+    <p id="install-info">Keep the fox on your home screen and play offline.</p>
+    <button id="install-now" class="primary" hidden>Install now</button>
+    <h3>iPhone or iPad</h3>
+    <p>In Safari, tap <b>Share</b> and choose <b>Add to Home Screen</b>. Turn on <b>Open as Web App</b> if shown, then tap <b>Add</b>.</p>
+    <h3>Android</h3>
+    <p>Open the Chrome menu <b>⋮</b>. Choose <b>Install</b> or <b>Add to Home screen</b> and follow the prompts.</p>
+    <h3>Computer</h3>
+    <p>In Chrome or Edge, click the install icon in the address bar or find <b>Install HardMaze</b> in the browser menu.</p>
+  </dialog>
 </body>
 </html>

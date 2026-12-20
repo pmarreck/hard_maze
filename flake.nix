@@ -21,6 +21,7 @@
           } ''
             mkdir "$out"
             install -m644 ${./web}/* "$out/"
+            install -m644 ${./LICENSE} "$out/license.txt"
             echo '${builtins.toJSON provenance}' > "$out/build.json"
             node ${./package.mjs} "$out"
           '';

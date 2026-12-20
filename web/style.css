@@ -37,6 +37,21 @@ button svg{width:1.45em;height:1.45em;fill:none;stroke:currentColor;stroke-width
 [aria-pressed=true] #silent,[aria-pressed=false] #waves{display:none}
 #actions button{font-size:clamp(18px,2.7dvh,23px);height:clamp(50px,7dvh,64px);aspect-ratio:1;padding-inline:0}
 #actions #flip{aspect-ratio:auto;width:clamp(144px,37vw,195px)}
+#install-help{width:min(94vw,450px);max-height:90dvh;padding:20px;color:var(--ink);
+ border:4px solid var(--ink);border-radius:20px;background:#fff3ce;box-shadow:0 6px #633634;
+ font-size:16px;overscroll-behavior:contain}
+#install-help::backdrop{background:#15234599}
+#install-help h2{font-size:clamp(19px,5vw,24px)}
+#install-help h3{font-size:18px;margin:18px 0 3px}
+#install-help p{font-weight:500;line-height:1.4;margin:0}
+#install-help #install-info{margin:12px 0}
+#close-help{min-width:46px;background:#ffc669}
+#install-now{width:100%}
+@media (max-width:395px) {
+ #actions{gap:7px}
+ #actions button{height:clamp(45px,14vw,55px)}
+ #actions #flip{width:clamp(118px,37vw,144px);gap:5px}
+}
 #hint{font-size:clamp(16px,2.3dvh,21px);color:white;font-weight:800;margin:0;
  text-align:center;text-shadow:0 2px #143333;background:#123b40e8;border-radius:30px;padding:8px 19px 10px}
 #zoom{position:fixed;pointer-events:none;width:112px;height:112px;border:4px solid white;

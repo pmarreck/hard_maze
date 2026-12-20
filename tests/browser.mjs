@@ -6,8 +6,8 @@ import {solve} from './rules.mjs'
 assert.ok(existsSync('result/index.html'), 'built site opens directly on a maze')
 const {chromium}=createRequire(import.meta.url)(process.env.DRIVER)
 const {serve}=await import('../server.mjs')
-const server=await serve('result',0)
-const url='http://127.0.0.1:'+server.address().port+'/'
+const server=await serve('result',0,'/hard_maze/')
+const url='http://127.0.0.1:'+server.address().port+'/hard_maze/'
 let ctx
 let replay
 try {
@@ -31,7 +31,7 @@ try {
         return start.apply(this,args)
       }
     })
-    await page.goto(url)
+    assert.equal((await page.goto(url)).status(),200,'GitHub Pages project path')
     const $=s=>page.locator('#'+s)
     await page.waitForFunction(()=>document.querySelector('#board')?.dataset.head==='0')
     await page.evaluate(()=>navigator.serviceWorker.ready)
@@ -42,6 +42,30 @@ try {
     if(process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+(mobile?'phone':'desktop')+'.png'})
     const install=await cd.send('Page.getInstallabilityErrors')
     assert.deepEqual(install.installabilityErrors,[])
+    assert.equal(await $('install').count(),1,'install help on play screen')
+    await $('install').click()
+    const help=$('install-help')
+    assert.ok(await help.isVisible())
+    assert.match(await help.innerText(),/Add to Home Screen/)
+    assert.match(await help.innerText(),/Chrome/)
+    if(process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+(mobile?'install':'install-wide')+'.png'})
+    const beforeHelp=await pixels()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowRight')
+    assert.equal(await pixels(),beforeHelp)
+    await page.keyboard.press('Escape')
+    assert.ok(await help.isHidden())
+    await page.evaluate(()=>{
+      const offer=new Event('beforeinstallprompt',{cancelable:true})
+      window.offers=0
+      offer.prompt=async()=>{window.offers++;return {outcome:'dismissed'}}
+      window.dispatchEvent(offer)
+    })
+    await $('install').click()
+    await $('install-now').click()
+    assert.equal(await page.evaluate(()=>window.offers),1)
+    assert.ok(await $('install-now').isHidden())
+    await $('close-help').click()
     await $('sound').click()
     assert.equal(await $('sound').getAttribute('aria-pressed'),'false')
     if(!mobile) await $('sound').click()
@@ -61,6 +85,10 @@ try {
     if(mobile) {
       await page.setViewportSize({width:320,height:568})
       const expert=await pixels()
+      for(const control of await page.locator('#actions button').all()) {
+        const rect=await control.boundingBox()
+        assert.ok(rect.x>=0 && rect.x+rect.width<=320 && rect.width>=44)
+      }
       const pad=page.locator('#pad button')
       assert.equal(await pad.count(),4,'large step controls on dense boards')
       for(const button of await pad.all()) {

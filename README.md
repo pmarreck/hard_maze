@@ -1,12 +1,10 @@
 # HardMaze
 
-Drag the fox to the star in a pixel-art hedge maze. Lift and resume at the fox, backtrack to erase your trail, or use the arrow keys. A magnifier shows the next turn while you draw. Hard and Expert also have step buttons.
+[Play HardMaze](https://pmarreck.github.io/hard_maze/). Drag the fox to the star in a pixel-art hedge maze. Lift and resume at the fox, backtrack to erase your trail, or use the arrow keys. A magnifier shows the next turn while you draw. Hard and Expert also have step buttons.
 
 ## Play and install
 
-With Nix and flakes enabled, run `./run` and open [HardMaze](http://127.0.0.1:4173/) on the same device. Pass a port to `./run` to change it. The server listens only on loopback. Choose Install in a supporting browser. After the first complete online load, the game works offline.
-
-For a phone, serve the contents of `result/` from `./build` on an approved HTTPS origin. Open that URL in the phone browser and use Install or Add to Home Screen. On iPhone, use Safari's Share menu. For the [PWA installation requirements](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable), a phone's localhost refers to the phone itself.
+Open the game and tap the down arrow over the disc. Choose **Install now** if offered, or follow the steps for your browser. After the first complete online load, the game works offline.
 
 ## Share a puzzle
 
@@ -20,6 +18,14 @@ The [brief and algorithm references](INTENT.md) describe the four maze families.
 
 The seeded randomz Wasm reactor produced repeatable output in a local trial. HM1 uses a small integer stream in JavaScript to avoid the 118,039-byte reactor and its 27 WASI imports. Random artwork and sparkles draw separately. Preserve the HM1 vectors when adding generator versions.
 
-## Verify
+## Build and publish
+
+With Nix and flakes enabled, run `./run` and open the [local game](http://127.0.0.1:4173/) on the same device. Pass a port to `./run` to change it. The server listens only on loopback.
 
 Run `./test` on Linux. Nix supplies Node for packaging and checks, plus Playwright and Chromium for browser automation. Tests cover operation counts, maze invariants, frozen layouts, drag boundaries, replay, sound, reduced motion, installability and offline play. Mobile tests emulate a touch viewport in Chromium. A physical phone remains a separate check.
+
+Each push to `yolo` runs the [Pages workflow](https://github.com/pmarreck/hard_maze/actions/workflows/pages.yml). After the suite passes and the build matches the pushed commit, the workflow publishes the contents of `result/` to GitHub Pages. Check the [live build](https://pmarreck.github.io/hard_maze/build.json) for its revision.
+
+## License
+
+[MIT](LICENSE)

@@ -205,6 +205,7 @@ for(const [key,d] of Object.entries(directions)) {
   $('pad').append(button)
 }
 window.onkeydown=e=>{
+  if($('install-help').open) return
   if(!$('settings').inert) {
     if(e.key==='Escape') flip(false)
     return
@@ -215,6 +216,35 @@ window.onkeydown=e=>{
 }
 window.onresize=()=>{ release();draw($('valley')) }
 window.onblur=release
+let installOffer
+const help=$('install-help'), installNow=$('install-now')
+function installed() {
+  installOffer=null
+  installNow.hidden=true
+  $('install-info').textContent='HardMaze is installed. You can play offline!'
+}
+window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault()
+  installOffer=event
+  installNow.hidden=false
+})
+window.addEventListener('appinstalled',installed)
+if(matchMedia('(display-mode: standalone)').matches || navigator.standalone) installed()
+$('install').onclick=()=>{
+  release()
+  help.showModal()
+}
+$('close-help').onclick=()=>help.close()
+installNow.onclick=async()=>{
+  const offer=installOffer
+  installOffer=null
+  installNow.hidden=true
+  try {
+    await offer.prompt()
+  } catch {
+    $('install-info').textContent='Use the steps below to install from your browser.'
+  }
+}
 draw($('valley'))
 logo($('logo'))
 fresh(1)
