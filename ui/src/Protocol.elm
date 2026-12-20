@@ -12,7 +12,7 @@ type alias Step =
 
 
 type alias Board =
-    { code : String, level : Int, choice : String, name : String, head : Int, won : Bool, steps : List Step }
+    { code : String, level : Int, choice : String, name : String, head : Int, won : Bool, steps : List Step, diagram : String }
 
 
 type alias Flags =
@@ -21,7 +21,7 @@ type alias Flags =
 
 board : Decoder Board
 board =
-    D.map7 Board
+    D.map8 Board
         (D.field "code" D.string)
         (D.field "level" D.int)
         (D.field "choice" D.string)
@@ -29,6 +29,7 @@ board =
         (D.field "head" D.int)
         (D.field "won" D.bool)
         (D.field "steps" (D.list (D.map2 Step (D.field "key" D.string) (D.field "angle" D.float))))
+        (D.field "diagram" D.string)
 
 
 flags : Decoder Flags

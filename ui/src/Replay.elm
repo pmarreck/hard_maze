@@ -24,6 +24,9 @@ parse kinds raw =
                                     String.length mode == 2 && String.contains (String.right 1 mode) ("X" ++ String.left 7 kinds)
 
                                 "HM3" ->
+                                    String.length mode == 2 && String.contains (String.right 1 mode) ("X" ++ String.left 9 kinds)
+
+                                "HM4" ->
                                     String.length mode == 2 && String.contains (String.right 1 mode) ("X" ++ kinds)
 
                                 _ ->

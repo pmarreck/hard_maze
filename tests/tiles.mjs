@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {kinds,checkShapes} from './new-shapes.mjs'
 import {createHash} from 'node:crypto'
 const {generate,drag}=await import('../'+(process.env.SITE||'web')+'/maze.mjs')
 
@@ -7,6 +8,7 @@ const {generate,drag}=await import('../'+(process.env.SITE||'web')+'/maze.mjs')
 function checkPatch(b) {
   const points=new Set(), segments=new Map()
   let signature
+  if(kinds[b.choice]) checkShapes(b)
   for(const [i,t] of b.tiles.entries()){
     const distances=[]
     for(const [k,p] of t.points.entries()){
@@ -23,7 +25,7 @@ function checkPatch(b) {
       }
     }
     signature??=distances.sort()
-    assert.deepEqual(distances.sort(),signature)
+    if(!kinds[b.choice]) assert.deepEqual(distances.sort(),signature)
   }
   assert.equal(points.size-segments.size+b.tiles.length,1,'no enclosed holes')
   const side=([x,y],[u,v],[a,d])=>(u-x)*(d-y)-(v-y)*(a-x)
@@ -43,7 +45,7 @@ export function route(board) {
   let area
   for(const [i,t] of tiles.entries()) {
     let twice=0
-    assert.equal(t.points.length,board.choice==='H'?6:14)
+    if(!kinds[board.choice]) assert.equal(t.points.length,board.choice==='H'?6:14)
     for(const [j,p] of t.points.entries()){
       const q=t.points[(j+1)%t.points.length]
       twice+=p[0]*q[1]-p[1]*q[0]
@@ -53,7 +55,8 @@ export function route(board) {
       edges.get(k).push([i,j])
     }
     area??=twice
-    assert.ok(area>0 && Math.abs(twice-area)<1e-7)
+    assert.ok(twice>0)
+    if(!kinds[board.choice]) assert.ok(area>0 && Math.abs(twice-area)<1e-7)
   }
   let doors=0
   for(const sides of edges.values()) {
@@ -79,10 +82,10 @@ export function route(board) {
   return path
 }
 
-for(const key of ['H','A']) for(let level=1;level<=4;level++){
+for(const key of ['H','A',...Object.keys(kinds)]) for(let level=1;level<=4;level++){
   const layouts=new Set()
   for(let seed=0;seed<24;seed++){
-    const code='HM3-'+level+key+'-'+seed.toString(16).toUpperCase().padStart(8,'0')
+    const code=(kinds[key]?'HM4-':'HM3-')+level+key+'-'+seed.toString(16).toUpperCase().padStart(8,'0')
     const b=generate(code)
     assert.ok(b?.tiles,'playable tessellation for '+code)
     if(!seed) checkPatch(b)
@@ -96,7 +99,7 @@ for(const key of ['H','A']) for(let level=1;level<=4;level++){
     assert.deepEqual(trail,path)
     layouts.add(createHash('sha256').update(JSON.stringify(b.cells)).digest('hex'))
   }
-  assert.ok(layouts.size>=20)
+  assert.ok(layouts.size>=20,key+level+' needs variety')
 }
 for(const [code,hash] of Object.entries({
   'HM3-1H-00000042':'2159f54e3aa2f965611c2f64b29ae426d768c3f2b0eb01c4a7e91f33fbd93bd4',
@@ -107,3 +110,19 @@ for(const [code,hash] of Object.entries({
   assert.equal(createHash('sha256').update(JSON.stringify([b.cells,b.tiles.map(t=>t.near)])).digest('hex'),hash)
 }
 for(const code of ['HM2-1A-00000042','HM2-1H-00000042','HM3-1Z-00000042']) assert.equal(generate(code),null)
+
+// Freeze the geometry as well as the spanning tree. Old shuffle codes
+// must keep their original pool even when the new gallery grows.
+for(const [mode,expected] of Object.entries({
+  'HM3-3X':'c2ae0a30c1062ff1', 'HM4-3X':'f2a6026bc02efb35',
+  'HM4-3E':'e0b766e59caaaf01', 'HM4-3J':'abc71b16bff0b64e',
+  'HM4-3L':'6b3d36d711de2a45', 'HM4-3C':'193f121387c81a92',
+  'HM4-3I':'d003d3a52b4b15ce', 'HM4-3V':'e081a01a89570b7b',
+  'HM4-3O':'f0b82c8570070f1c', 'HM4-3F':'784cd5f38ab40aa2',
+  'HM4-3W':'a57fdd01b06c4c80', 'HM4-3P':'1e5c27253a99e8e9',
+  'HM4-3Y':'9e4217a84fa27a90', 'HM4-3M':'d8769bb379558dc1'
+})){
+  const b=generate(mode+'-00000042')
+  const sig=JSON.stringify([b.style,b.cells,b.tiles?.map(t=>[t.near,t.points.map(p=>p.map(x=>Math.round(x*1e5)))])])
+  assert.equal(createHash('sha256').update(sig).digest('hex').slice(0,16),expected,mode)
+}

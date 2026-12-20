@@ -1,6 +1,6 @@
 import {paint,fox,star} from './sprites.mjs'
 import {random} from './valley.mjs'
-import {exits} from './tiles.mjs'
+import {edgePoints,exits} from './tiles.mjs'
 
 const glyphs={
  H:[51,51,51,63,51,51,51], A:[30,51,51,63,51,51,51],
@@ -117,7 +117,8 @@ export function render(canvas,ground,{n,tiles,cells},trail) {
     c.lineTo(...pos(i))
     prev=i
   }
-  const size=tiles ? step*(tiles[0].points.length===6?.86:.64) : step
+  const size=tiles ? step*(tiles[0].radius ? .52 : tiles[0].points.length===6 ? .86 : .64) : step
+  const marker=i=>tiles?.[i].radius && !tiles[i].outline ? step*Math.min(1.15,Math.max(.46,tiles[i].radius*2.25)) : size
   for(const [width,color] of [[.3,'#af5428'],[.22,'#ff9020'],[.08,'#ffda48']]) {
     c.lineWidth=width*size
     c.strokeStyle=color
@@ -129,7 +130,7 @@ export function render(canvas,ground,{n,tiles,cells},trail) {
   }
   const [gx,gy]=pos(cells.length-1)
   if(trail.at(-1)!==cells.length-1) {
-    sprite(c,star,gx,gy,size*.60)
+    sprite(c,star,gx,gy,marker(cells.length-1)*.60)
     for(const [u,v] of [[-.28,-.31],[.3,-.23],[-.37,.14],[.29,.27]]) {
       const x=gx+size*u, y=gy+size*v
       block(c,x-2,y,5,1,'#ffac13')
@@ -139,13 +140,19 @@ export function render(canvas,ground,{n,tiles,cells},trail) {
   }
   const [x,y]=pos(trail.at(-1))
   block(c,x-size*.23,y+size*.23,size*.46,size*.06,'#d79652')
-  sprite(c,fox,x,y,size*.65)
+  sprite(c,fox,x,y,marker(trail.at(-1))*.65)
+}
+
+// Shade the three orientations of a Rhombille tile like cube faces.
+function faceAngle(t) {
+  const [x,y]=t.points[0], [u,v]=t.points[2]
+  return (Math.atan2(v-y,u-x)+Math.PI*2+.1)%Math.PI
 }
 
 // @big_o {"function":"art.garden","id":"hedges","n":"tiles","work":"edge strokes","model":"O(n)"}
 function garden(c,board,rng) {
   const {tiles,n}=board, step=288/n
-  const hat=tiles[0].points.length>6
+  const hat=tiles[0].points.length===14
   block(c,11,11,298,296,'#216956')
   for(let j=0;j<1250;j++) block(c,12+rng(295),12+rng(292),2,2,rng(2)?'#247d58':'#348f57')
   c.save()
@@ -157,20 +164,22 @@ function garden(c,board,rng) {
     const open=exits(board,i)
     c.beginPath()
     for(const [k,p] of t.points.entries()) {
-      c.lineTo(...p)
+      const line=edgePoints(t,k)
+      for(const v of line) c.lineTo(...v)
       const j=t.near[k]
       if(j>i || open.includes(j)) continue
       walls.moveTo(...p)
-      walls.lineTo(...t.points[(k+1)%t.points.length])
+      for(const v of line.slice(1)) walls.lineTo(...v)
     }
     c.closePath()
-    c.fillStyle=(hat?['#ffe5a7','#ffdb91','#fff1c5']:['#ffd271','#ffdf87','#fff0a0'])[rng(3)]
+    const shade=board.pattern==='L'?Math.floor(faceAngle(t)*3/Math.PI):rng(3)
+    c.fillStyle=(hat?['#ffe5a7','#ffdb91','#fff1c5']:['#ffd271','#ffdf87','#fff0a0'])[shade]
     c.fill()
     c.strokeStyle='#d49749'
     c.lineWidth=.018
     c.stroke()
   }
-  const width=hat?.094:.16
+  const width=board.pattern==='W' ? .065 : hat ? .094 : tiles[0].radius ? .102 : .16
   for(const [weight,color,dy] of [[1.25,'#183642',.18],[1,'#206345',0],[.78,'#69b838',-.14],[.38,'#b7e457',-.23]]) {
     c.save()
     c.translate(0,dy*width)

@@ -1,7 +1,8 @@
+import {checkPrint} from './print.mjs'
 import {createRequire} from 'node:module'
 import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
-import {generate} from '../web/maze.mjs'
+import {generate,styles} from '../web/maze.mjs'
 import {solve} from './rules.mjs'
 import {route} from './tiles.mjs'
 assert.ok(existsSync('result/index.html'), 'built site opens directly on a maze')
@@ -108,7 +109,7 @@ try {
     await openSettings()
     const initial=await $('seed').inputValue()
     assert.equal(await $('type').count(),1,'maze chooser in settings')
-    assert.match(initial,/^HM3-1X-/)
+    assert.match(initial,/^HM4-1X-/)
     await $('copy').click()
     await page.getByText('Copied!',{exact:true}).waitFor()
     assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),initial)
@@ -142,10 +143,10 @@ try {
       assert.equal(await pixels(),expert)
     }
     await openSettings()
-    assert.match(await $('seed').inputValue(),/^HM3-4B-/)
+    assert.match(await $('seed').inputValue(),/^HM4-4B-/)
     if(process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+(mobile?'settings':'settings-wide')+'.png'})
     await $('type').click()
-    assert.equal(await page.locator('#gallery button').count(),10)
+    assert.equal(await page.locator('#gallery button').count(),22)
     if(process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+(mobile?'gallery':'gallery-wide')+'.png'})
     await page.getByRole('button',{name:'Rings',exact:true}).click()
     await $('fresh').click()
@@ -154,11 +155,11 @@ try {
     if(process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+(mobile?'rings':'rings-wide')+'.png'})
     await openSettings()
     const ringCode=await $('seed').inputValue()
-    assert.match(ringCode,/^HM3-4R-/)
+    assert.match(ringCode,/^HM4-4R-/)
     await $('back').click()
     await $('new').click()
     await openSettings()
-    assert.match(await $('seed').inputValue(),/^HM3-4R-/)
+    assert.match(await $('seed').inputValue(),/^HM4-4R-/)
     assert.notEqual(await $('seed').inputValue(),ringCode)
     const code='HM1-1-00000000', b=generate(code), solution=solve(b)
     await $('seed').fill(code)
@@ -220,15 +221,15 @@ try {
     if(process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+(mobile?'win':'win-wide')+'.png'})
     await $('next').click()
     await head(0)
-    for(const [key,title] of [['H','Honeycomb'],['A','Aperiodic Hat']]) {
+    for(const [key,title] of styles.filter(s=>!s.carve).map(s=>[s.key,s.name])) {
       await openSettings()
       await $('type').click()
       await page.getByRole('button',{name:title,exact:true}).click()
       await $('fresh').click()
       await settle()
       await openSettings()
-      assert.ok((await $('seed').inputValue()).startsWith('HM3-1'+key+'-'))
-      const seed='HM3-1'+key+'-00000042'
+      assert.ok((await $('seed').inputValue()).startsWith('HM4-1'+key+'-'))
+      const seed=('HA'.includes(key)?'HM3-1':'HM4-1')+key+'-00000042'
       await $('seed').fill(seed)
       await $('apply').click()
       await settle()
@@ -321,6 +322,8 @@ try {
     await settle()
     assert.equal(await pixels(),replay)
     assert.equal(await page.evaluate(()=>visualViewport.scale),2)
+    await cd.send('Emulation.setPageScaleFactor',{pageScaleFactor:1})
+    await checkPrint(page,url,mobile)
     assert.deepEqual(errors,[])
     await ctx.close()
     console.log(mobile?'Mobile touch':'Desktop mouse','passed, including offline reload')

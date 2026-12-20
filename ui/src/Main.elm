@@ -6,6 +6,7 @@ import Html exposing (Html, b, button, canvas, div, fieldset, form, h1, h2, h3, 
 import Html.Attributes as A exposing (attribute, class, hidden, id)
 import Html.Events exposing (on, onClick, onInput, onSubmit)
 import Json.Decode as D
+import Paper
 import Protocol exposing (Board, Flags, Step)
 import Replay
 
@@ -15,6 +16,7 @@ type Screen
     | Settings
     | Gallery
     | Help
+    | Preview
 
 
 type Installation
@@ -52,6 +54,7 @@ type Msg
     | BoardUpdate Board
     | Key String
     | Install
+    | Print
     | Availability String
 
 
@@ -77,6 +80,9 @@ port copyResult : (( Int, Bool ) -> msg) -> Sub msg
 
 
 port modal : String -> Cmd msg
+
+
+port printSheet : () -> Cmd msg
 
 
 port prompt : () -> Cmd msg
@@ -120,6 +126,12 @@ update msg m =
         Open Help ->
             ( { m | screen = Help }, modal "install-help" )
 
+        Open Preview ->
+            ( { m | screen = Preview }, modal "preview" )
+
+        Print ->
+            ( m, printSheet () )
+
         Open Play ->
             ( { m | screen = Play }, modal "play" )
 
@@ -155,7 +167,7 @@ update msg m =
                     ( m, replay code )
 
                 Nothing ->
-                    ( { m | error = "Try a seed like HM3-1A-1234ABCD." }, Cmd.none )
+                    ( { m | error = "Try a seed like HM4-1P-1234ABCD." }, Cmd.none )
 
         Copy ->
             ( { m | seed = m.board.code, request = m.request + 1, error = "" }, copySeed ( m.request + 1, m.board.code ) )
@@ -185,7 +197,7 @@ update msg m =
                 ( { m | board = board }, Cmd.none )
 
         Key key ->
-            if m.screen == Settings && key == "Escape" then
+            if (m.screen == Settings || m.screen == Preview) && key == "Escape" then
                 update Close m
 
             else if m.screen == Play && not m.board.won then
@@ -250,15 +262,15 @@ icon name =
     img [ A.src ("./" ++ name ++ ".svg"), A.alt "" ] []
 
 
-stepButton : Int -> Step -> Html Msg
-stepButton idx step =
+stepButton : Step -> Html Msg
+stepButton step =
     button [ onClick (Key step.key), labeled ("Move " ++ step.key) ]
         [ span [ A.style "transform" ("rotate(" ++ String.fromFloat step.angle ++ "deg)") ] [ text "→" ]
         , if String.startsWith "Arrow" step.key then
             text ""
 
           else
-            small [] [ text (String.fromInt (idx + 1)) ]
+            small [] [ text step.key ]
         ]
 
 
@@ -278,6 +290,7 @@ controls m =
             , button [ id "flip", labeled "Flip for maze settings", onClick (Open Settings) ]
                 [ icon "flip", span [ id "level" ] [ text (List.drop (m.board.level - 1) m.flags.levels |> List.head |> Maybe.withDefault "") ] ]
             , button [ id "new", labeled "New maze", A.title "New maze", onClick Fresh ] [ icon "new" ]
+            , button [ id "print", labeled "Print maze", A.title "Print maze", onClick (Open Preview) ] [ icon "print" ]
             , button [ id "install", labeled "How to install HardMaze", A.title "Install HardMaze", attribute "aria-haspopup" "dialog", onClick (Open Help) ] [ icon "install" ]
             ]
         , p [ id "hint", attribute "aria-live" "polite" ]
@@ -292,7 +305,7 @@ controls m =
                     "Lift and resume at the fox"
                 )
             ]
-        , div [ id "pad", labeled "Step controls", hidden (List.isEmpty m.board.steps || m.board.won) ] (List.indexedMap stepButton m.board.steps)
+        , div [ id "pad", labeled "Step controls", hidden (List.isEmpty m.board.steps || m.board.won) ] (List.map stepButton m.board.steps)
         ]
 
 
@@ -412,7 +425,7 @@ view m =
             )
         ]
         [ canvas [ id "valley", attribute "aria-hidden" "true" ] []
-        , main_ []
+        , main_ [ class "game", hidden (m.screen == Preview) ]
             [ h1 [] [ canvas [ id "logo", A.width 238, A.height 43, labeled "HardMaze" ] [ text "HardMaze" ] ]
             , div [ id "card" ]
                 [ node "section"
@@ -430,6 +443,7 @@ view m =
             , controls m
             , layer "zoom" 220 [ hidden True ]
             ]
+        , Paper.view Close Print (List.drop (m.board.level - 1) m.flags.levels |> List.head |> Maybe.withDefault "") m.board
         , gallery m
         , help m.install
         ]

@@ -161,7 +161,19 @@ export const styles=[
   {key:'T',name:'Binary Tree',carve:binary},
   {key:'R',name:'Rings',carve:rings},
   {key:'H',name:'Honeycomb'},
-  {key:'A',name:'Aperiodic Hat'}
+  {key:'A',name:'Aperiodic Hat'},
+  {key:'E',name:'Triangles'},
+  {key:'J',name:'Rhombus'},
+  {key:'L',name:'Rhombille'},
+  {key:'C',name:'Cairo Pentagons'},
+  {key:'I',name:'Pinwheel'},
+  {key:'V',name:'Spectre'},
+  {key:'O',name:'Octagons + Squares'},
+  {key:'F',name:'Hexagons + Triangles'},
+  {key:'W',name:'Dodecagons + Triangles'},
+  {key:'P',name:'Penrose Rhombi'},
+  {key:'Y',name:'Kites + Darts'},
+  {key:'M',name:'Ammann–Beenker'}
 ]
 
 // @big_o {"function":"maze.score","id":"difficulty","n":"cells","work":"neighbors","model":"O(n)"}
@@ -189,10 +201,10 @@ export function score(c,n) {
 export function generate(code) {
   if(typeof code!=='string' || code.length>15) return null
   const legacy=/^HM1-[1-4]-[A-F0-9]{8}$/.test(code)
-  if(!legacy && !/^HM[23]-[1-4][A-Z]-[A-F0-9]{8}$/.test(code)) return null
+  if(!legacy && !/^HM[234]-[1-4][A-Z]-[A-F0-9]{8}$/.test(code)) return null
   const level = Number(code[4]), n = sizes[level-1], pick = stream(parseInt(code.slice(-8),16))
   const choice=legacy ? 'X' : code[5]
-  const count=legacy?4:code[2]==='2'?7:9
+  const count=[0,4,7,9,styles.length][code[2]]
   const style=choice==='X' ? pick(count) : styles.findIndex(s=>s.key===choice)
   if(style<0 || style>=count) return null
   if(!styles[style].carve) return {code,level,style,choice,...tessellate(styles[style].key,level,pick)}

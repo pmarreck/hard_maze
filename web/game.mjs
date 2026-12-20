@@ -1,10 +1,12 @@
 import {generate,levels,drag,styles} from './maze.mjs'
 import {inside,exits} from './tiles.mjs'
 import {logo,terrain,render} from './art.mjs'
+import {diagram} from './paper.mjs'
 import {draw} from './valley.mjs'
 
 const $=id=>document.getElementById(id)
-let puzzle, ground, trail=[0], finger, previous, sound=true, audio
+let puzzle, sheet, ground, trail=[0], finger, previous, sound=true, audio
+const exitKeys='1234567890-='
 const head=()=>trail.at(-1)
 const won=()=>head()===puzzle.cells.length-1
 const vectors={ArrowLeft:[-1,0],ArrowUp:[0,-1],ArrowDown:[0,1],ArrowRight:[1,0]}
@@ -19,26 +21,27 @@ function moves() {
   const [x,y]=center()
   return exits(puzzle,head()).map((i,k)=>{
     const [a,b]=center(i)
-    return {key:String(k+1),angle:Math.atan2(b-y,a-x)*180/Math.PI}
+    return {key:exitKeys[k],angle:Math.atan2(b-y,a-x)*180/Math.PI}
   })
 }
 function snapshot(){
   const {code,level,choice,style}=puzzle
-  return {code,level,choice,name:styles[style].name,head:head(),won:won(),steps:moves()}
+  return {code,level,choice,diagram:sheet,name:styles[style].name,head:head(),won:won(),steps:moves()}
 }
 function fresh(level,choice) {
   let seed=crypto.getRandomValues(new Uint32Array(1))[0]
   if(puzzle && seed===parseInt(puzzle.code.slice(-8),16)) seed=(seed+1)>>>0
-  return generate('HM3-'+level+choice+'-'+seed.toString(16).padStart(8,'0').toUpperCase())
+  return generate('HM4-'+level+choice+'-'+seed.toString(16).padStart(8,'0').toUpperCase())
 }
 
 const requested=new URLSearchParams(location.search).get('seed')
 puzzle=generate(requested?.toUpperCase()) ?? fresh(1,'X')
+sheet=diagram(puzzle)
 const flags={
   levels,initial:snapshot(),
   installed:matchMedia('(display-mode: standalone)').matches || !!navigator.standalone,
   styles:styles.map(({name,key})=>({
-    key,name,image:terrain(generate('HM3-2'+key+'-ABCD0123')).toDataURL()
+    key,name,image:terrain(generate('HM4-2'+key+'-ABCD0123')).toDataURL()
   }))
 }
 const {ports}=window.Elm.Main.init({node:$('app'),flags})
@@ -98,6 +101,7 @@ function redraw() {
 // @big_o {"function":"game.start","id":"setup","n":"cells","work":"wall segments","model":"O(n)"}
 function start(next) {
   release()
+  if(puzzle!==next) sheet=diagram(next)
   puzzle=next
   trail=[0]
   ground=terrain(puzzle)
@@ -105,12 +109,13 @@ function start(next) {
 }
 ports.generate.subscribe(([level,choice])=>start(fresh(level,choice)))
 ports.replay.subscribe(code=>start(generate(code)))
+ports.printSheet.subscribe(()=>window.print())
 ports.modal.subscribe(target=>{
   release()
   for(const d of document.querySelectorAll('dialog[open]')) d.close()
   if(target==='types'||target==='install-help') $(target).showModal()
   else requestAnimationFrame(()=>{
-    const focus=target==='settings'?'back':target==='type'?'type':won()?'next':'board'
+    const focus=target==='preview'?'send-print':target==='settings'?'back':target==='type'?'type':won()?'next':'board'
     $(focus).focus({preventScroll:true})
   })
 })
@@ -184,7 +189,7 @@ board.onpointercancel=board.onlostpointercapture=e=>{
 ports.walk.subscribe(key=>{
   if(finger!=null || won()) return
   const d=Object.hasOwn(vectors,key)?vectors[key]:null
-  if(!d && !/^[1-9]$/.test(key)) return
+  if(!d && (key.length!==1 || !exitKeys.includes(key))) return
   unlock()
   const [x,y]=center()
   if(!puzzle.tiles) {
@@ -192,7 +197,7 @@ ports.walk.subscribe(key=>{
     return
   }
   const options=exits(puzzle,head())
-  let target=options[Number(key)-1]
+  let target=options[exitKeys.indexOf(key)]
   if(d) {
     let best=.38
     for(const j of options) {

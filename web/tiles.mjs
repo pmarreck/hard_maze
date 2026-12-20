@@ -1,3 +1,4 @@
+import {makePatch} from "./patch.mjs"
 // Coordinates on the triangular lattice are [x, y * sqrt(3)] in the plane.
 // Each straight double edge of a Hat is split so all contacts are whole
 // edges. See Smith et al., An aperiodic monotile, Fig. 2.11 (H7/H8).
@@ -140,7 +141,7 @@ function carve(tiles,pick,mix) {
 // @big_o {"function":"tiles.tessellate","id":"tiling","n":"tiles","work":"geometry and carving","model":"O(n^2)"}
 export function tessellate(kind,level,pick) {
   const n=kind==='H'?[5,8,11,14][level-1]:[4,6,8,10][level-1]
-  const tiles=mesh(kind,level,n)
+  const tiles=kind==='H' || kind==='A'?mesh(kind,level,n):makePatch(kind,level,n,connect)
   let best
   for(let i=0;i<12;i++){
     const candidate=carve(tiles,pick,[8,5,3,1][level-1])
@@ -148,11 +149,12 @@ export function tessellate(kind,level,pick) {
     const rank=level===4?candidate.score:-Math.abs(candidate.score-target)
     if(!best || rank>best.rank) best={...candidate,rank}
   }
-  return {tiles,n,cells:best.cells}
+  return {tiles,n,cells:best.cells,pattern:kind}
 }
 
 // @big_o {"function":"tiles.inside","id":"polygon","n":"sides","work":"ray crossings","model":"O(n)"}
-export function inside({points},[x,y]) {
+export function inside(tile,[x,y]) {
+  const points=tile.outline??tile.points
   let odd=false
   let [a,b]=points.at(-1)
   for(const [u,v] of points) {
@@ -170,7 +172,8 @@ export function exits({tiles,cells},i) {
 
 // The first boundary crossed after t, ignoring touches along an edge.
 // @big_o {"function":"tiles.crossing","id":"crossing","n":"sides","work":"intersections","model":"O(n)"}
-function crossing({points},[x,y],dx,dy,t) {
+function crossing(tile,[x,y],dx,dy,t) {
+  const points=tile.outline??tile.points
   let best=1, side=-1
   for(const [k,[a,b]] of points.entries()) {
     const [u,v]=points[(k+1)%points.length]
@@ -179,7 +182,7 @@ function crossing({points},[x,y],dx,dy,t) {
     const time=((a-x)*ey-(b-y)*ex)/det
     const along=((a-x)*dy-(b-y)*dx)/det
     if(time>t+1e-9 && time<best && along>0 && along<1) {
-      side=k
+      side=tile.outline?Math.floor(k/8):k
       best=time
     }
   }
@@ -223,4 +226,10 @@ export function travel(board,trail,from,to,visit) {
     if(next===undefined) break
     visit(trail,next)
   }
+}
+
+// @big_o {"function":"tiles.edgePoints","id":"profile","n":"samples per side","work":"samples","model":"O(n)"}
+export function edgePoints(t,k) {
+  const end=t.points[(k+1)%t.points.length]
+  return t.outline ? [...t.outline.slice(k*8,k*8+8),end] : [t.points[k],end]
 }
