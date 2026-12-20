@@ -17,7 +17,7 @@ tests =
         run : List Msg -> Main.Model
         run =
             List.foldl (\msg m -> Tuple.first (Main.update msg m))
-                (Tuple.first (Main.init { styles = [], levels = [], installed = False, initial = board }))
+                (Tuple.first (Main.init { styles = [], levels = [], installed = False, sound = True, build = "local", initial = board }))
     in
     describe "Interface"
         [ test "selection stays pending until the new board arrives" <|

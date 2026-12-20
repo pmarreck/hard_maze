@@ -329,3 +329,5 @@ try {
     console.log(mobile?'Mobile touch':'Desktop mouse','passed, including offline reload')
   }
 } finally {await ctx?.close();server.close()}
+
+await import('./updates.mjs')

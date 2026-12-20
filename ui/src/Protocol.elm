@@ -16,7 +16,7 @@ type alias Board =
 
 
 type alias Flags =
-    { styles : List Style, levels : List String, initial : Board, installed : Bool }
+    { styles : List Style, levels : List String, initial : Board, installed : Bool, sound : Bool, build : String }
 
 
 board : Decoder Board
@@ -34,8 +34,10 @@ board =
 
 flags : Decoder Flags
 flags =
-    D.map4 Flags
+    D.map6 Flags
         (D.field "styles" (D.list (D.map3 Style (D.field "key" D.string) (D.field "name" D.string) (D.field "image" D.string))))
         (D.field "levels" (D.list D.string))
         (D.field "initial" board)
         (D.field "installed" D.bool)
+        (D.field "sound" D.bool)
+        (D.field "build" D.string)

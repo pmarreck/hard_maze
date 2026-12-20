@@ -2,6 +2,7 @@ import {generate,levels,drag,styles} from './maze.mjs'
 import {inside,exits} from './tiles.mjs'
 import {logo,terrain,render} from './art.mjs'
 import {diagram} from './paper.mjs'
+import {updates,resume} from './updates.mjs'
 import {draw} from './valley.mjs'
 
 const $=id=>document.getElementById(id)
@@ -35,10 +36,12 @@ function fresh(level,choice) {
 }
 
 const requested=new URLSearchParams(location.search).get('seed')
-puzzle=generate(requested?.toUpperCase()) ?? fresh(1,'X')
+const saved=resume(generate)
+puzzle=saved?.puzzle ?? generate(requested?.toUpperCase()) ?? fresh(1,'X')
+if(saved) { trail=saved.trail; sound=saved.sound }
 sheet=diagram(puzzle)
 const flags={
-  levels,initial:snapshot(),
+  levels,initial:snapshot(),sound,build:document.documentElement.dataset.build,
   installed:matchMedia('(display-mode: standalone)').matches || !!navigator.standalone,
   styles:styles.map(({name,key})=>({
     key,name,image:terrain(generate('HM4-2'+key+'-ABCD0123')).toDataURL()
@@ -234,5 +237,6 @@ ports.prompt.subscribe(async ()=>{
 })
 draw($('valley'))
 logo($('logo'))
-start(puzzle)
-if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js')
+ground=terrain(puzzle)
+redraw()
+updates(ports,signal,()=>({code:puzzle.code,trail,sound}))

@@ -6,6 +6,12 @@
 
 Open the game and tap the down arrow over the disc. Choose **Install now** if offered, or follow the steps for your browser. After the first complete online load, the game works offline.
 
+## Update HardMaze
+
+The game checks on launch, when you return or reconnect, and every hour while visible. Tap the down arrow over the disc to see the running build and **Check for updates**. A complete download is ready for your next launch. If the button shows **Update**, tap it and choose **Update now** to switch immediately and keep your maze, trail and sound setting.
+
+If your installed copy predates the update button, open it online, give it time to download, then fully close and reopen it. Copy your seed first if you want to replay that maze.
+
 ## Choose a maze
 
 Tap the gear, choose **Maze type**, then tap a preview. Pick a difficulty and press **New maze**. The die and **Next maze** keep your choice. Choose **Shuffle** for a surprise each time.
@@ -52,7 +58,7 @@ The sheet includes the maze type, difficulty and replay code. **Back to game** r
 
 Tap the gear and press **Copy**. To play a friend's maze, paste their code and press **Apply seed**. Try `HM2-3R-ABCD0123` for Rings on Hard. The seed sets its own difficulty and maze type. The close button returns to your current trail.
 
-The game keeps no account, saved progress, preferences or analytics. The service worker caches the local game files. Copy a seed before leaving if you want to play it again.
+The game has no accounts, permanent saves or analytics. **Update now** briefly stores your seed, trail and sound setting in the current history entry and removes them on reload. The service worker caches the local game files. Copy a seed before leaving if you want to play it again.
 
 ## Reproducibility
 

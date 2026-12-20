@@ -9,6 +9,7 @@ import Json.Decode as D
 import Paper
 import Protocol exposing (Board, Flags, Step)
 import Replay
+import Updates
 
 
 type Screen
@@ -31,6 +32,7 @@ type alias Model =
     , screen : Screen
     , sound : Bool
     , install : Installation
+    , updates : Updates.Model
     , difficulty : Int
     , choice : String
     , seed : String
@@ -56,6 +58,7 @@ type Msg
     | Install
     | Print
     | Availability String
+    | Upgrade Updates.Msg
 
 
 port change : (D.Value -> msg) -> Sub msg
@@ -96,7 +99,8 @@ init flags =
     ( { flags = flags
       , board = flags.initial
       , screen = Play
-      , sound = True
+      , sound = flags.sound
+      , updates = Updates.init
       , install =
             if flags.installed then
                 Installed
@@ -209,21 +213,29 @@ update msg m =
         Install ->
             ( { m | install = Manual }, prompt () )
 
+        Upgrade action ->
+            Updates.update action m.updates
+                |> Tuple.mapBoth (\next -> { m | updates = next }) (Cmd.map Upgrade)
+
         Availability state ->
-            ( { m
-                | install =
-                    case state of
-                        "installed" ->
-                            Installed
+            if m.install == Installed then
+                ( m, Cmd.none )
 
-                        "offered" ->
-                            Offered
+            else
+                ( { m
+                    | install =
+                        case state of
+                            "installed" ->
+                                Installed
 
-                        _ ->
-                            Manual
-              }
-            , Cmd.none
-            )
+                            "offered" ->
+                                Offered
+
+                            _ ->
+                                Manual
+                  }
+                , Cmd.none
+                )
 
 
 subscriptions : Result String Model -> Sub (Result String Msg)
@@ -237,6 +249,7 @@ subscriptions state =
                 [ change (D.decodeValue Protocol.board >> Result.map BoardUpdate >> Result.mapError (always "The maze sent an unreadable move."))
                 , copyResult (Copied >> Ok)
                 , installState (Availability >> Ok)
+                , Sub.map (Upgrade >> Ok) Updates.subscriptions
                 , Browser.Events.onKeyDown (D.map (Key >> Ok) (D.field "key" D.string))
                 ]
 
@@ -291,7 +304,7 @@ controls m =
                 [ icon "flip", span [ id "level" ] [ text (List.drop (m.board.level - 1) m.flags.levels |> List.head |> Maybe.withDefault "") ] ]
             , button [ id "new", labeled "New maze", A.title "New maze", onClick Fresh ] [ icon "new" ]
             , button [ id "print", labeled "Print maze", A.title "Print maze", onClick (Open Preview) ] [ icon "print" ]
-            , button [ id "install", labeled "How to install HardMaze", A.title "Install HardMaze", attribute "aria-haspopup" "dialog", onClick (Open Help) ] [ icon "install" ]
+            , Updates.button (Open Help) m.updates
             ]
         , p [ id "hint", attribute "aria-live" "polite" ]
             [ text
@@ -371,27 +384,37 @@ gallery m =
         ]
 
 
-help : Installation -> Html Msg
-help state =
+help : Model -> Html Msg
+help m =
     dialog "install-help"
         "install-title"
-        [ heading "install-title" "Install HardMaze" "close-help"
+        [ heading "install-title"
+            (if m.install == Installed then
+                "HardMaze updates"
+
+             else
+                "Install HardMaze"
+            )
+            "close-help"
+        , Html.map Upgrade (Updates.panel m.flags.build m.updates)
         , p [ id "install-info" ]
             [ text
-                (if state == Installed then
+                (if m.install == Installed then
                     "HardMaze is installed. You can play offline!"
 
                  else
                     "Keep the fox on your home screen and play offline."
                 )
             ]
-        , button [ id "install-now", class "primary", hidden (state /= Offered), onClick Install ] [ text "Install now" ]
-        , h3 [] [ text "iPhone or iPad" ]
-        , p [] [ text "In Safari, tap ", b [] [ text "Share" ], text " and choose ", b [] [ text "Add to Home Screen" ], text ". Turn on Open as Web App if shown, then tap Add." ]
-        , h3 [] [ text "Android" ]
-        , p [] [ text "Open the Chrome menu ⋮. Choose Install or Add to Home screen and follow the prompts." ]
-        , h3 [] [ text "Computer" ]
-        , p [] [ text "In Chrome or Edge, click the install icon in the address bar or find Install HardMaze in the browser menu." ]
+        , button [ id "install-now", class "primary", hidden (m.install /= Offered), onClick Install ] [ text "Install now" ]
+        , div [ hidden (m.install == Installed) ]
+            [ h3 [] [ text "iPhone or iPad" ]
+            , p [] [ text "In Safari, tap ", b [] [ text "Share" ], text " and choose ", b [] [ text "Add to Home Screen" ], text ". Turn on Open as Web App if shown, then tap Add." ]
+            , h3 [] [ text "Android" ]
+            , p [] [ text "Open the Chrome menu ⋮. Choose Install or Add to Home screen and follow the prompts." ]
+            , h3 [] [ text "Computer" ]
+            , p [] [ text "In Chrome or Edge, click the install icon in the address bar or find Install HardMaze in the browser menu." ]
+            ]
         ]
 
 
@@ -445,7 +468,7 @@ view m =
             ]
         , Paper.view Close Print (List.drop (m.board.level - 1) m.flags.levels |> List.head |> Maybe.withDefault "") m.board
         , gallery m
-        , help m.install
+        , help m
         ]
 
 

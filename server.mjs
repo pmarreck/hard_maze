@@ -5,7 +5,7 @@ const types = {mjs:'text/javascript',js:'text/javascript',html:'text/html',css:'
   svg:'image/svg+xml',png:'image/png',webmanifest:'application/manifest+json',json:'application/json',txt:'text/plain'}
 
 // @big_o {"function":"server.serve","id":"local","n":"asset bytes","work":"bytes served","model":"O(n)"}
-export function serve(root,port,base='/') {
+export function serve(root,port,base='/',load=file=>readFile(root+'/'+file)) {
   const server=createServer(async (req,res)=>{
     const path=req.url.split('?')[0]
     if(!path.startsWith(base)) return res.writeHead(404).end()
@@ -13,7 +13,7 @@ export function serve(root,port,base='/') {
     const type=types[file.split('.').at(-1)]
     if(type && /^[a-z0-9-]+\.[a-z]+$/i.test(file)) {
       try {
-        const data=await readFile(root+'/'+file)
+        const data=await load(file)
         res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-cache'})
         return res.end(data)
       } catch {}

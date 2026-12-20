@@ -4,3 +4,4 @@
 - [x] Let drags recover after overshooting, add selectable maze styles and preserve existing replay codes. (impact: 10, exposure: 10, upfront: 5, carrying: 2, id: 01a293e33d397459830449ca1b2d2567, done: 2026-12-20T09:43:07.659530097-05:00)
 - [x] Add playable hexagonal and aperiodic Hat tilings, preserve old replays and migrate the game interface to Elm. (impact: 5, exposure: 10, upfront: 6, carrying: 3, id: 01a294e4dabd7aab81dfd214124a9496, done: 2026-12-20T14:36:18.293339718-05:00)
 - [x] Add twelve tilings with replay and a printable one-page version of every maze. (impact: 10, exposure: 10, upfront: 7, carrying: 3, id: 01a2951eff477454b9979dddbf63fc4b, done: 2026-12-20T15:38:43.705906297-05:00)
+- [x] Check for updates from the installed game and keep the current trail through an upgrade. (impact: 10, exposure: 10, upfront: 4, carrying: 2, id: 01a295c72ac973af8bde7f0a2261977d, done: 2026-12-20T18:34:09.112610797-05:00)

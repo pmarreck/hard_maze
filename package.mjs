@@ -31,6 +31,14 @@ for(const n of [32,180,192,512]) icon(n)
 const files=readdirSync(dir).sort()
 const hash=createHash('sha256')
 for(const file of files) hash.update(file).update(readFileSync(dir+file))
+const key=hash.digest('hex')
+const build=JSON.parse(readFileSync(dir+'build.json','utf8'))
+const label=build.revision==='unavailable'?'local-'+key.slice(0,6):build.revision
+writeFileSync(dir+'index.html',readFileSync(dir+'index.html','utf8').replace('BUILD_LABEL',label))
+writeFileSync(dir+'build.json',JSON.stringify({...build,label})+'\n')
+// A deploy can change at the CDN while a client is downloading it. Pin
+// each file so a partial or mixed release can never replace a working one.
+const assets=Object.fromEntries(files.filter(f=>f!=='sw.js').map(file=>
+  [file,'sha256-'+createHash('sha256').update(readFileSync(dir+file)).digest('base64')]))
 const worker=readFileSync(dir+'sw.js','utf8')
-writeFileSync(dir+'sw.js',worker.replace('ASSET_LIST',JSON.stringify(files.filter(f=>f!=='sw.js')))
-  .replace('BUILD_KEY',hash.digest('hex')))
+writeFileSync(dir+'sw.js',worker.replace('ASSET_LIST',JSON.stringify(assets)).replace('BUILD_KEY',key))
