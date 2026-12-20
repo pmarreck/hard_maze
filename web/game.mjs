@@ -1,4 +1,4 @@
-import {generate,levels,trace} from './maze.mjs'
+import {generate,levels,drag,styles} from './maze.mjs'
 import {logo,terrain,render} from './art.mjs'
 import {draw} from './valley.mjs'
 
@@ -76,11 +76,47 @@ function start(next) {
   flip(false)
 }
 
-function fresh(level) {
+function fresh(level,choice=puzzle?.choice ?? 'X') {
   let seed=crypto.getRandomValues(new Uint32Array(1))[0]
-  if(puzzle && seed===parseInt(puzzle.code.slice(6),16)) seed=(seed+1)>>>0
-  start(generate('HM1-'+level+'-'+seed.toString(16).padStart(8,'0').toUpperCase()))
+  if(puzzle && seed===parseInt(puzzle.code.slice(-8),16)) seed=(seed+1)>>>0
+  start(generate('HM2-'+level+choice+'-'+seed.toString(16).padStart(8,'0').toUpperCase()))
 }
+
+const options=[{key:'X',name:'Shuffle'},...styles]
+let choice
+function choose(key) {
+  choice=key
+  $('chosen').textContent=options.find(o=>o.key===key).name
+  for(const b of $('gallery').children) b.setAttribute('aria-pressed',b.value===key)
+}
+function showTypes() {
+  if(!$('gallery').childElementCount) {
+    for(const {key,name} of options) {
+      const button=document.createElement('button')
+      button.value=key
+      button.textContent=name
+      if(key==='X') {
+        const icon=document.createElement('span')
+        icon.setAttribute('aria-hidden','true')
+        icon.textContent='?'
+        button.prepend(icon)
+      } else {
+        const preview=terrain(generate('HM2-2'+key+'-ABCD0123'))
+        preview.setAttribute('aria-hidden','true')
+        button.prepend(preview)
+      }
+      button.onclick=()=>{
+        choose(key)
+        $('types').close()
+      }
+      $('gallery').append(button)
+    }
+  }
+  choose(choice)
+  $('types').showModal()
+}
+$('type').onclick=showTypes
+$('close-types').onclick=()=>$('types').close()
 
 function select(level) {
   difficulty=level
@@ -93,6 +129,8 @@ function flip(open) {
   $('play').inert=$('tools').inert=open
   if(open) {
     $('seed').value=puzzle.code
+    $('current-type').textContent=styles[puzzle.style].name
+    choose(puzzle.choice)
     $('error').textContent=''
     $('copy').textContent='Copy'
     select(puzzle.level)
@@ -108,7 +146,7 @@ levels.forEach((name,i)=>{
 })
 $('flip').onclick=()=>flip(true)
 $('back').onclick=()=>flip(false)
-$('fresh').onclick=()=>fresh(difficulty)
+$('fresh').onclick=()=>fresh(difficulty,choice)
 $('new').onclick=$('next').onclick=()=>fresh(puzzle.level)
 $('seed').oninput=()=>{
   $('error').textContent=''
@@ -129,7 +167,7 @@ $('share').onsubmit=e=>{
   e.preventDefault()
   const next=generate($('seed').value.trim().toUpperCase())
   if(next) start(next)
-  else $('error').textContent='Try a seed like HM1-1-1234ABCD.'
+  else $('error').textContent='Try a seed like HM2-1R-1234ABCD.'
 }
 
 function point(e) {
@@ -149,10 +187,10 @@ function magnify(e) {
   zoom.style.left=Math.max(6,Math.min(innerWidth-118,e.clientX-56))+'px'
   zoom.style.top=(e.clientY>175 ? e.clientY-172 : e.clientY+58)+'px'
 }
-// @big_o {"function":"game.advance","id":"move","n":"trail steps","m":"grid lines crossed","work":"visits","model":"O(n+m)"}
+// @big_o {"function":"game.advance","id":"move","n":"trail steps","m":"board width","work":"visits","model":"O(n+m)"}
 function advance(from,to) {
   const before=head(), len=trail.length
-  trace(puzzle,trail,from,to)
+  drag(puzzle,trail,from,to)
   if(head()===before) return
   redraw()
   if(head()===puzzle.cells.length-1) return win()
@@ -205,7 +243,7 @@ for(const [key,d] of Object.entries(directions)) {
   $('pad').append(button)
 }
 window.onkeydown=e=>{
-  if($('install-help').open) return
+  if($('install-help').open || $('types').open) return
   if(!$('settings').inert) {
     if(e.key==='Escape') flip(false)
     return

@@ -1,4 +1,4 @@
-// HM1 freezes the stream, dimensions, selection order and tie breaking.
+// Each replay version fixes the stream, dimensions, style order and scoring.
 // Openings are N=1, E=2, S=4, W=8. Cosmetics never draw from this stream.
 export const levels = ['Easy','Medium','Hard','Expert']
 const sizes = [6,9,12,16]
@@ -104,6 +104,63 @@ function divide(c,n,pick,i=0,w=n,h=n) {
   }
 }
 
+// Each horizontal run gets exactly one passage to the previous row.
+// @big_o {"function":"maze.sidewinder","id":"runs","n":"cells","work":"links","model":"O(n)"}
+function sidewinder(c,n,pick) {
+  for(let row=0;row<c.length;row+=n) {
+    let start=row
+    for(let i=row;i<row+n;i++) {
+      if(i<row+n-1 && (!row || pick(4))) link(c,i,1,i+1)
+      else if(row) {
+        const exit=start+pick(i-start+1)
+        link(c,exit,0,exit-n)
+        start=i+1
+      }
+    }
+  }
+}
+
+// Every cell but the origin has one parent to its north or west.
+// @big_o {"function":"maze.binary","id":"stairs","n":"cells","work":"links","model":"O(n)"}
+function binary(c,n,pick) {
+  for(let i=1;i<c.length;i++) {
+    if(i<n || (i%n && pick(2))) link(c,i,3,i-1)
+    else link(c,i,0,i-n)
+  }
+}
+
+// Each square ring has a left and a right arc. Join each to the ring
+// inside it just once, so the route between the corners visits the core.
+// @big_o {"function":"maze.rings","id":"rings","n":"cells","work":"links","model":"O(n)"}
+function rings(c,n,pick) {
+  for(let a=0,z=n-1;a<z;a++,z--) {
+    const span=z-a
+    const top=a+pick(span), bottom=span===1 ? -1 : a+pick(span)
+    for(let j=a;j<z;j++) {
+      if(j!==top) link(c,a*n+j,1,a*n+j+1)
+      if(j!==bottom) link(c,z*n+j,1,z*n+j+1)
+      link(c,j*n+a,2,(j+1)*n+a)
+      link(c,j*n+z,2,(j+1)*n+z)
+    }
+    if(span>1) {
+      const left=(a+1+pick(span-1))*n+a, right=(a+1+pick(span-1))*n+z
+      link(c,left,1,left+1)
+      link(c,right,3,right-1)
+    }
+  }
+}
+
+// Append a new version before changing the population used by shuffle.
+export const styles=[
+  {key:'B',name:'Backtracker',carve:grow},
+  {key:'K',name:'Kruskal',carve:kruskal},
+  {key:'D',name:'Division',carve:divide},
+  {key:'G',name:'Growing Tree',carve:(c,n,pick)=>grow(c,n,pick,true)},
+  {key:'S',name:'Sidewinder',carve:sidewinder},
+  {key:'T',name:'Binary Tree',carve:binary},
+  {key:'R',name:'Rings',carve:rings}
+]
+
 // @big_o {"function":"maze.score","id":"difficulty","n":"cells","work":"neighbors","model":"O(n)"}
 export function score(c,n) {
   const queue = [0], parent = new Int32Array(c.length).fill(-1)
@@ -127,27 +184,30 @@ export function score(c,n) {
 
 // @big_o {"function":"maze.generate","id":"puzzle","n":"cells","work":"candidate work","model":"O(n log n)"}
 export function generate(code) {
-  if(typeof code!=='string'||code.length!==14||!/^HM1-[1-4]-[A-F0-9]{8}$/.test(code)) return null
-  const level = Number(code[4]), n = sizes[level-1], pick = stream(parseInt(code.slice(6),16))
-  const style = pick(4), target = [17,35,60,Infinity][level-1]
+  if(typeof code!=='string' || code.length>15) return null
+  const legacy=/^HM1-[1-4]-[A-F0-9]{8}$/.test(code)
+  if(!legacy && !/^HM2-[1-4][A-Z]-[A-F0-9]{8}$/.test(code)) return null
+  const level = Number(code[4]), n = sizes[level-1], pick = stream(parseInt(code.slice(-8),16))
+  const choice=legacy ? 'X' : code[5]
+  const style=choice==='X' ? pick(legacy?4:7) : styles.findIndex(s=>s.key===choice)
+  if(style<0) return null
+  const target = [17,35,60,Infinity][level-1]
   let best, rank = -Infinity
   for(let attempt=0;attempt<12;attempt++) {
     const cells = new Uint8Array(n*n)
-    if(style===1) kruskal(cells,n,pick)
-    else if(style===2) divide(cells,n,pick)
-    else grow(cells,n,pick,style===3)
+    styles[style].carve(cells,n,pick)
     const cost = score(cells,n)
     const merit = level===4 ? cost : -Math.abs(cost-target)
     if(merit>rank) {
       rank = merit
-      best = {code,level,n,style,cells}
+      best = {code,level,n,style,choice,cells}
     }
   }
   return best
 }
 
-// Traverse every grid boundary in segment order. Once blocked, require
-// re-entry into the head cell. An exact corner never counts as a doorway.
+// Trace only a segment that starts in the fox's cell. An exact corner
+// isn't a doorway. The drag controller handles any remaining offset.
 // @big_o {"function":"maze.trace","id":"drag","n":"crossed grid lines","work":"wall checks","model":"O(n)"}
 export function trace({cells,n},trail,[x,y],[u,v]) {
   const dx=u-x, dy=v-y, sx=Math.sign(dx), sy=Math.sign(dy)
@@ -162,7 +222,37 @@ export function trace({cells,n},trail,[x,y],[u,v]) {
     if(tx<ty) col+=sx
     else row+=sy
     i=row*n+col
-    if(trail.at(-2)===i) trail.pop()
-    else trail.push(i)
+    visit(trail,i)
+  }
+}
+
+// @big_o {"function":"maze.visit","id":"step","n":"steps","work":"stack operations","model":"O(1)","basis":"amortized"}
+function visit(trail,i) {
+  if(trail.at(-2)===i) trail.pop()
+  else trail.push(i)
+}
+
+// Follow the real segment first. After a miss, slide along the wall
+// using only open edges that reduce the distance to the target cell.
+// No searching around obstacles. At most two board widths of catch-up.
+// @big_o {"function":"maze.drag","id":"follow","n":"board width","work":"wall checks","model":"O(n)"}
+export function drag(board,trail,from,to) {
+  trace(board,trail,from,to)
+  const {n,cells}=board
+  const [x,y]=to.map(a=>Math.max(0,Math.min(n-1,Math.floor(a))))
+  let i=trail.at(-1)
+  while(i!==n*n-1) {
+    const dx=x-i%n, dy=y-Math.floor(i/n)
+    if(!dx && !dy) break
+    const open=cells[i]
+    const horizontal=dx && (open & (dx>0?2:8))
+    const vertical=dy && (open & (dy>0?4:1))
+    if(!horizontal && !vertical) break
+    // Keep the sub-cell distance at forks. Only an exact tie between
+    // two open paths needs another sample to disambiguate the turn.
+    const aimX=Math.abs(to[0]-(i%n+.5)), aimY=Math.abs(to[1]-(Math.floor(i/n)+.5))
+    if(horizontal && vertical && Math.abs(aimX-aimY)<1e-9) break
+    i+=horizontal && (!vertical || aimX>aimY) ? Math.sign(dx) : n*Math.sign(dy)
+    visit(trail,i)
   }
 }

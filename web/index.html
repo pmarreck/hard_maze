@@ -29,9 +29,10 @@
       <section id="settings" aria-label="Maze settings" inert>
         <header><h2>Maze settings</h2><button id="back" aria-label="Back to maze">✕</button></header>
         <fieldset><legend>Difficulty</legend><div id="levels"></div></fieldset>
+        <button id="type" aria-haspopup="dialog">Maze type <span id="chosen"></span><span aria-hidden="true">▾</span></button>
         <button id="fresh" class="primary">New maze</button>
         <form id="share">
-          <label for="seed">Maze seed</label>
+          <label for="seed">Maze seed · <span id="current-type"></span></label>
           <div class="row">
             <input id="seed" autocomplete="off" autocapitalize="characters" spellcheck="false">
             <button type="button" id="copy">Copy</button>
@@ -69,6 +70,10 @@
     </div>
     <canvas id="zoom" width="220" height="220" hidden aria-hidden="true"></canvas>
   </main>
+  <dialog id="types" aria-labelledby="type-title">
+    <header><h2 id="type-title">Maze type</h2><button id="close-types" aria-label="Close maze types">✕</button></header>
+    <div id="gallery"></div>
+  </dialog>
   <dialog id="install-help" aria-labelledby="install-title">
     <header>
       <h2 id="install-title">Install HardMaze</h2>
